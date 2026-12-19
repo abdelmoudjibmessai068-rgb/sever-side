@@ -1,0 +1,46 @@
+package templates
+
+import (
+	"docsign/internal/auth"
+)
+
+templ Layout(title string) {
+	<!DOCTYPE html>
+	<html lang="en">
+		<head>
+			<meta charset="utf-8"/>
+			<meta name="viewport" content="width=device-width, initial-scale=1"/>
+			<title>{ title } — DocSign</title>
+			<link rel="stylesheet" href="/static/style.css"/>
+			<script src="https://unpkg.com/htmx.org@2.0.4" crossorigin="anonymous"></script>
+		</head>
+		<body hx-headers={ `{"X-CSRF-Token":"` + auth.CSRFToken(ctx) + `"}` }>
+			<header>
+				<nav>
+					<a class="brand" href="/">DocSign</a>
+					<div class="links">
+						if user, ok := auth.UserFromContext(ctx); ok {
+							<a href="/">Documents</a>
+							<a href="/folders">Shared Folders</a>
+							<span class="muted">{ user.Email }</span>
+							<form method="post" action="/logout" style="margin:0">
+								@CSRFField()
+								<button type="submit" class="link-btn">Log out</button>
+							</form>
+						} else {
+							<a href="/login">Log in</a>
+							<a href="/register">Register</a>
+						}
+					</div>
+				</nav>
+			</header>
+			<main>
+				{ children... }
+			</main>
+		</body>
+	</html>
+}
+
+templ CSRFField() {
+	<input type="hidden" name={ auth.CSRFFormField } value={ auth.CSRFToken(ctx) }/>
+}

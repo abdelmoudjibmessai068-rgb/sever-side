@@ -1,0 +1,144 @@
+package templates
+
+import (
+	"fmt"
+
+	"docsign/internal/db"
+)
+
+templ FoldersPage(folders []db.ListFoldersForUserRow, errMsg string) {
+	@Layout("Shared Folders") {
+		<div class="card">
+			<h2>Create Shared Folder</h2>
+			if errMsg != "" {
+				<div class="error">{ errMsg }</div>
+			}
+			<form method="post" action="/folders" class="row">
+				@CSRFField()
+				<input type="text" name="name" placeholder="Folder name (e.g. Q3 Vendor Contracts)" required style="flex:1; min-width:220px"/>
+				<button type="submit">Create Folder</button>
+			</form>
+		</div>
+		<div class="card">
+			<h2>Your Folders</h2>
+			if len(folders) == 0 {
+				<p class="muted">No shared folders yet.</p>
+			} else {
+				<table>
+					<thead>
+						<tr>
+							<th>Name</th>
+							<th>Owner</th>
+							<th>Members</th>
+							<th>Documents</th>
+						</tr>
+					</thead>
+					<tbody>
+						for _, f := range folders {
+							<tr>
+								<td><a href={ templ.SafeURL("/folders/" + UUIDString(f.ID)) }>{ f.Name }</a></td>
+								<td class="muted">{ f.OwnerEmail }</td>
+								<td>{ fmt.Sprintf("%d", f.MemberCount) }</td>
+								<td>{ fmt.Sprintf("%d", f.DocumentCount) }</td>
+							</tr>
+						}
+					</tbody>
+				</table>
+			}
+		</div>
+	}
+}
+
+templ FolderDetailPage(folder db.GetFolderForUserRow, members []db.ListFolderMembersRow, docs []db.ListDocumentsInFolderRow, isOwner bool) {
+	@Layout(folder.Name) {
+		<div class="card">
+			<h1 style="margin-bottom:0.25rem">{ folder.Name }</h1>
+			<p class="muted">Owner: { folder.OwnerEmail }</p>
+		</div>
+		<div class="card" id="folder-members">
+			@FolderMembersPartial(UUIDString(folder.ID), members, isOwner, "")
+		</div>
+		<div class="card">
+			<h2>Documents in Folder</h2>
+			if len(docs) == 0 {
+				<p class="muted">No documents in this folder yet. Upload a document from the <a href="/">dashboard</a> and assign it here.</p>
+			} else {
+				<table>
+					<thead>
+						<tr>
+							<th>Title</th>
+							<th>Signers</th>
+							<th>Status</th>
+							<th>Uploaded</th>
+						</tr>
+					</thead>
+					<tbody>
+						for _, d := range docs {
+							<tr>
+								<td>
+									<a href={ templ.SafeURL("/documents/" + UUIDString(d.ID)) }>{ d.Title }</a>
+									<div class="muted">{ d.Filename }</div>
+								</td>
+								<td>{ fmt.Sprintf("%d / %d", d.SignedCount, d.TotalSigners) }</td>
+								<td><span class={ "badge badge-" + d.Status }>{ d.Status }</span></td>
+								<td class="muted">{ FormatTime(d.CreatedAt) }</td>
+							</tr>
+						}
+					</tbody>
+				</table>
+			}
+		</div>
+	}
+}
+
+templ FolderMembersPartial(folderID string, members []db.ListFolderMembersRow, isOwner bool, errMsg string) {
+	<h2>Shared With</h2>
+	if errMsg != "" {
+		<div class="error">{ errMsg }</div>
+	}
+	if len(members) == 0 {
+		<p class="muted">Not shared with any other accounts yet.</p>
+	} else {
+		<table>
+			<thead>
+				<tr>
+					<th>Name</th>
+					<th>Email</th>
+					<th></th>
+				</tr>
+			</thead>
+			<tbody>
+				for _, m := range members {
+					<tr>
+						<td>{ m.Name }</td>
+						<td>{ m.Email }</td>
+						<td>
+							if isOwner {
+								<button
+									type="button"
+									class="btn btn-danger btn-sm"
+									hx-delete={ "/folders/" + folderID + "/members/" + UUIDString(m.ID) }
+									hx-target="#folder-members"
+									hx-swap="innerHTML"
+								>Remove</button>
+							}
+						</td>
+					</tr>
+				}
+			</tbody>
+		</table>
+	}
+	if isOwner {
+		<form
+			hx-post={ "/folders/" + folderID + "/members" }
+			hx-target="#folder-members"
+			hx-swap="innerHTML"
+			class="row"
+			style="margin-top:1rem"
+		>
+			@CSRFField()
+			<input type="email" name="email" placeholder="Collaborator account email" required style="flex:1; min-width:220px"/>
+			<button type="submit">Share Folder</button>
+		</form>
+	}
+}

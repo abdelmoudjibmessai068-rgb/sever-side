@@ -1,0 +1,54 @@
+package templates
+
+import (
+	"docsign/internal/db"
+)
+
+templ SigningPage(doc db.Document, signer db.Signer, events []db.AuditEvent, token string, errMsg string) {
+	@Layout("Sign Document") {
+		<div class="card">
+			<div class="between">
+				<div>
+					<h1 style="margin-bottom:0.25rem">{ doc.Title }</h1>
+					<div class="muted">{ doc.Filename } · { FormatBytes(doc.SizeBytes) }</div>
+				</div>
+				<a class="btn btn-secondary" href={ templ.SafeURL("/sign/" + token + "/download") }>Download Document</a>
+			</div>
+			<p class="muted" style="margin-top:0.75rem">SHA-256: <code>{ doc.Sha256Hex }</code></p>
+			<p>
+				Invited signer: <strong>{ signer.Name }</strong> ({ signer.Email }) ·
+				<span class={ "badge badge-" + signer.Status }>{ signer.Status }</span>
+			</p>
+			if errMsg != "" {
+				<div class="error">{ errMsg }</div>
+			}
+			if signer.Status == "pending" {
+				<form method="post" action={ templ.SafeURL("/sign/" + token) } style="margin-top:1rem">
+					@CSRFField()
+					<div class="field">
+						<label for="typed_name">Type your full name to confirm</label>
+						<input id="typed_name" name="typed_name" type="text" value={ signer.Name } required/>
+					</div>
+					<div class="row">
+						<button type="submit" name="decision" value="sign">Sign Document</button>
+						<button type="submit" name="decision" value="decline" class="btn-danger">Decline</button>
+					</div>
+				</form>
+			} else {
+				<p class="muted">You recorded your response ({ signer.Status }) at { FormatTime(signer.SignedAt) }.</p>
+			}
+		</div>
+		<div class="card">
+			@AuditSection("", events)
+		</div>
+	}
+}
+
+templ SigningNotFoundPage() {
+	@Layout("Invalid Link") {
+		<div class="card auth-box">
+			<h1>Signing link not found</h1>
+			<p class="muted">This signing link is invalid or has been revoked.</p>
+		</div>
+	}
+}
